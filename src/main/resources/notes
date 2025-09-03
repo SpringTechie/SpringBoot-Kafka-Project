@@ -1,0 +1,314 @@
+Apache Kafka:
+Apache Kafka is an open-source distributed event streaming platform used by thousands of companies for high-performance data pipelines, streaming analytics, data integration, and mission-critical applications.
+
+Popular use Cases:
+1.Messaging
+	In comparison to most messaging systems Kafka has better throughput, built-in partitioning, replication, and fault-tolerance which makes it a good solution for large scale message processing applications.
+
+2.WebSite tracking:
+	It traces the user activity like page_view and purchase, search items this type info sended to kafka with diff topics
+
+	Multiple systems can subscribe to these feeds at the same time, for different purposes:
+
+		Real-time analytics: Update live dashboards of active users
+
+		Monitoring: Detect problems (e.g., error spikes or suspicious activity)
+
+		Data pipelines: Send data to Hadoop, a warehouse, or a data lake for deeper offline analysis and reports.
+
+3.Stream processing.
+
+	What it is
+
+	Stream processing means handling data as it comes in, in real time, instead of waiting to process it later in batches.
+
+	Kafka lets you build pipelines where data flows through several steps:
+
+	1.Read raw data from a topic
+
+	2.Process or transform it (clean it, enrich it, or analyze it)
+
+	3.Write the processed data to another topic for the next step or for users/systems to consume
+
+******************************************************************************************************************************
+Kafka EcoSystem:
+******************************************************************************************************************************
+1.Producer : It is an application that sends message to server.
+2.Consumer : It is an applicatiom that reads message from server
+3.ZooKeeper : It is a coordination and management service that kafka used to store and manage kafka cluster.
+			  After 2.8 version kafka used KRaft to manage these configuration
+			  What ZooKeeper does in Kafka
+
+				Tracks broker information – Knows which brokers are active and healthy.
+
+				Manages topics and partitions – Stores metadata like which broker holds which partition.
+
+				Handles leader election – Decides which broker is the leader for a partition if the current leader fails.
+
+Stores configuration – Keeps cluster-wide settings and ACLs (Access Control Lists).
+4.Kafka Cluster : Since kafka is distributed system it acts like a cluster, where it consists to 3 brokers.
+5.Broker : It is present inside a cluster where is acts agent or broker btw producer and conusmet to talk each other
+6.Topic: In general producer sends the message to server where as consumer consumer the message but whihc kind of data and 			 what type of data does consumer intrested in . Then comes to picture is kafka topic...
+
+		 It helps to categorize the data in broker.
+		 Topic is a like table in data or file oin file system
+		 It is identified by using topic name
+		 You can have any number of topics inside a broker.
+
+7.Partitions : Now again the each topic is divided into partition, which contains records unchangeble sequence.
+			   Kafka brokers stores message for topics, but the data is enormous and it may  not possible to store in single computer. since kafka is distributed it partition the data and stores in diff computers.
+			   In each topic we can have any number of partitions.
+
+8.Off Set : Inside each partition data is stored in sequential order like array, as we know in array we identify the values
+			based on index values . In partition also we have off set id to each message that is assingned when message comes into partition.
+9.Consumer Groups: consumergroups contains one more number of consumer working together to receive the message and process it.
+
+******************************************************************************************************************************
+Steps to Install Kafka:
+******************************************************************************************************************************
+1.Go offical website of kafka and see the download steps : https://kafka.apache.org/quickstart
+2.Currently we dont have zoookeeper istead we have kraft which manages cluster.
+3.to start the server run this command: bin/kafka-server-start.sh config/server.properties
+
+Now broker is up.
+
+Now create topic:
+				to create topic use this command: bin/kafka-topics.sh --create --topic quickstart-events --bootstrap-server localhost:9092
+				quickstart-events(is the topic name).
+
+To verify the topic use this command: bin/kafka-topics.sh --list --bootstrap-server localhost:9092
+
+To get more info about topic use this : bin/kafka-topics.sh --describe --topic quickstart-events --bootstrap-server localhost:9092
+
+Topic: quickstart-events	TopicId: IkJQ03oNShCD8EjMy4fhXA	PartitionCount: 1	ReplicationFactor: 1	Configs: segment.bytes=1073741824
+
+Topic: quickstart-events	Partition: 0	Leader: 1	Replicas: 1	Isr: 1	Elr: 	LastKnownElr:
+
+Step 4: Write some events into the topic:
+		use this command: bin/kafka-console-producer.sh --topic quickstart-events --bootstrap-server localhost:9092
+		now enter some message in terminal:
+Step 5: To read messages from the kafka use this command :
+bin/kafka-console-consumer.sh --topic quickstart-events --bootstrap-server localhost:9092 --from-beginning
+
+
+**** kafka download option 2:***
+By using docker
+1.docker pull apache/kafka:4.0.0
+2.docker run -d -p 9092:9092 --name kafka apache/kafka:4.0.0
+
+
+
+Now create Spring  boot project:
+create springboot project using spring initilizer and add web and kafka dependency.
+Now configure the producer and consumer:
+
+# kafka properties
+# consumer
+spring.kafka.consumer.bootstrap-servers: localhost:9092
+# Each broker will run on one port so to configure multiple broker add anothe localhost like below
+# spring.kafka.consumer.bootstrap-servers: localhost:9092, localhost:9091
+
+spring.kafka.consumer.group-id:myGroup
+
+spring.kafka.consumer.auto-offset-reset:earliest
+spring.kafka.consumer.key-deserializer:org.apache.kafka.common.serialization.StringDeserializer
+spring.kafka.consumer.value-deserializer:org.apache.kafka.common.serialization.StringDeserializer
+
+# producer
+spring.kafka.producer.bootstrap-servers: localhost:9092
+spring.kafka.producer.key-deserializer:org.apache.kafka.common.serialization.StringSerializer
+spring.kafka.producer.value-deserializer:org.apache.kafka.common.serialization.StringSerializer
+
+
+** create topic in spring boot: **
+
+create a configuration class like this:
+import org.apache.kafka.clients.admin.NewTopic;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.kafka.config.TopicBuilder;
+
+@Configuration
+public class KafkaTopic {
+
+    @Bean
+    public NewTopic topic() {
+        return TopicBuilder.name("springtechie")
+                .build();
+
+    }
+
+}
+
+** create producer **
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.stereotype.Service;
+
+@Service
+
+public class KafkaProducer {
+
+    @Autowired
+    private KafkaTemplate<String,String> kafkaTemplate;
+
+    public String sensMessage(String message) {
+
+        kafkaTemplate.send("springtechie",message);
+        return "send Successfully";
+    }
+}
+
+**** create rest api to send message dynamically"****
+
+To check the msgs present inside a kafka:
+bin/kafka-console-consumer.sh --topic springtechie --bootstrap-server localhost:9092 --from-beginning
+
+
+
+@RestController
+@RequestMapping("/kafka")
+public class KafkaController {
+
+    @Autowired
+    private KafkaProducer kafkaProducer;
+
+    @PostMapping("/send")
+    public String createMessage(@RequestBody String msg) {
+       return kafkaProducer.sensMessage(msg);
+    }
+
+}
+
+
+******* create costumer ****
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.stereotype.Service;
+
+@Service
+public class KafkaConsumer {
+
+    @Autowired
+    private KafkaTemplate<String, String> kafkaTemplate;
+    @KafkaListener(topics = "springtechie",groupId = "myGroup")
+    public void readMessages(String message) {
+        System.out.println("mesage from kafka" + message);
+    }
+}
+
+
+
+
+********** How to publish java object and consume java object ************
+update these properties file to consume and publish java object.
+# consumer
+spring.kafka.consumer.value-deserializer:org.springframework.kafka.support.serializer.JsonDeserializer
+spring.kafka.consumer.properties.spring.json.trusted.packages= *
+# producer
+spring.kafka.producer.value-serializer=org.springframework.kafka.support.serializer.JsonSerializer
+
+and create diff topic , consumer and producer to work.
+
+******************************************************************************
+
+Kafka Partitioning
+Inside a topic we have partitions where msg are stored here each topic has one more partitions.
+
+How to control the partitioning?
+My requirement is  producer has to send messages to one particular partition and consumer has to read msg from that partition.
+In kafkaTemplate we have send method where we mention partition number and receiver side we can mention partition number.
+@KafkaListener(topics = "bulk_topic",groupId = "myGroup",topicPartitions ={
+            @TopicPartition(topic = "bulk_topic",partitions = {"4"})
+})
+
+******************************************************************************
+Spring Bulk consuming the messages:
+Here if we want consume 100 message at a time(where producer sends only msg each time)
+in general kafka listener poll for one record at a time, if topic contains 100 msgs then to consume all the messages
+it has to poll 100 times.
+Instead we can enable batch consuming of messages each time 50 messages or configure any number.
+
+to enable this property  :
+spring.kafka.listener.type = batch
+
+Configure the number of records to consume in one poll:
+spring.kafka.consumer.properties.poll.max.records = 50
+
+Configure the number of bytes it has consume one go.
+spring.kafka.consumer.fetch.min.bytes = 2000 (2KB)
+
+The above property  controls how much data (in bytes) the Kafka broker should accumulate before sending a fetch response to the consumer.
+
+How It Works
+When a consumer polls for messages, the broker waits until at least this many bytes of data are available before responding.
+If there isn't enough data to reach this size, the broker will wait up to fetch.max.wait.ms (default: 500ms) and then return whatever it has.
+
+spring.kafka.consumer.fetch.max.waits.ms=500
+
+(The broker waits up to 500 milliseconds before responding with whatever data is available.)
+
+It controls how long the broker will wait before sending data back to the consumer if the minimum data threshold (fetch.min.bytes) isn’t reached.
+
+How It Works
+Consumer polls Kafka.
+Broker tries to accumulate at least fetch.min.bytes of data.
+If it reaches the size before fetch.max.wait.ms, it responds immediately.
+If time runs out, broker responds with whatever it has, even if less than fetch.min.bytes.
+
+
+How to configure max allowed time between two consecutive poll() calls made by the consumer.
+spring.kafka.consumer.properties.max.poll.intervals.ms = 300000   # 5 minutes
+
+If the consumer doesn't call poll() within this time, Kafka marks the consumer as dead,
+removes it from the consumer group, and triggers a rebalance
+
+How It Works
+
+Consumer fetches messages.
+Starts processing them.
+If processing takes longer than max.poll.interval.ms, the broker assumes:
+    Consumer is stuck or dead.
+    Removes it from the group.
+    Reassigns partitions to other consumers.
+    When consumer calls poll() after this timeout, it will get a CommitFailedException.
+
+Key Notes:
+Adjust max.poll.records along with this, so each poll fetches a manageable number of records.
+Increasing max.poll.interval.ms too much may delay detection of dead consumers.
+
+******************************************************************************
+In Kafka, "manual offset control" means you decide when to commit the offset instead of letting Spring Kafka do it automatically after processing each message or batch.
+By default spring kafka auto commits offsets after processing messages successfully, have read up to this point, so you can consider these messages as processed.
+When you enable manual acknowledgment (ack.acknowledge()), you take full control over when that offset is committed.
+
+to enable the action add this into your configuration
+spring.kafka.listener.ack-mode=manual
+
+How it works:
+    Consumer reads messages from Kafka.
+    Your listener method processes the messages.
+    You explicitly call ack.acknowledge() when you are sure that processing is successful.
+    Kafka marks the offsets as committed.
+
+Why manual control is useful:
+-------------------------
+Scenario	                    Benefit of manual control
+---------                       -------------------------
+Complex processing logic:	    Commit offset only when everything is processed successfully.
+Avoid data loss:	            If the service crashes before ack.acknowledge(), Kafka will re-deliver those messages.
+Batch processing:	            You can commit the offset only after the full batch succeeds, ensuring consistency.
+
+Important notes:
+----------------
+If you forget to call ack.acknowledge(), Kafka will think you haven’t processed the message, and it will re-deliver it.
+Works well with retry or dead-letter topics for error handling.
+
+
+******************************************************************************
+Error Handling : prevent data loss when consumer failed to process the data.
+KafkaRetry:
+Suppose when consumer failed to process the data , then we configure retry to consume and process it upto certain number of times.
+After the completion of all retries still the msg not processed successfully then we send this message to DLT(Dead letter queue)
